@@ -18,6 +18,8 @@ export function App() {
   const [a4, setA4] = useState(() => clampA4(Number(load('tuner.a4') ?? 440)))
   const [lockedString, setLockedString] = useState<number | null>(null)
   const [playingString, setPlayingString] = useState<number | null>(null)
+  const [showStopPrompt, setShowStopPrompt] = useState(false)
+  const stringButtons = useRef<(HTMLButtonElement | null)[]>([])
   const voice = useMemo(() => new ToneVoice(), [])
   const mic = useMicPitch({ fftSize: 4096, minFrequency: 28, maxFrequency: 2100 })
   const instrument = findInstrument(instrumentId)
@@ -43,23 +45,27 @@ export function App() {
   // A string earns a check once it has held in tune for a moment.
   const [tuned, setTuned] = useState<ReadonlySet<number>>(() => new Set())
   const inTuneSince = useRef<{ index: number; at: number } | null>(null)
+  const resetChecks = () => {
+    inTuneSince.current = null
+    setTuned(new Set())
+  }
   useEffect(() => {
-    if (state !== 'in-tune' || targetIndex < 0) {
+    if (state !== 'in-tune' || targetIndex < 0 || voice.playing) {
       inTuneSince.current = null
       return
     }
     const since = inTuneSince.current
     if (!since || since.index !== targetIndex) inTuneSince.current = { index: targetIndex, at: mic.frame.time }
     else if (mic.frame.time - since.at > TUNED_MS && !tuned.has(targetIndex)) setTuned((prev) => new Set(prev).add(targetIndex))
-  }, [state, targetIndex, mic.frame.time, tuned])
+  }, [state, targetIndex, mic.frame.time, tuned, voice])
 
   // A new reference pitch moves every target, so earlier checks no longer hold.
-  useEffect(() => setTuned(new Set()), [a4])
+  useEffect(resetChecks, [a4])
 
   const chooseInstrument = (id: string) => {
     setInstrumentId(id)
     setLockedString(null)
-    setTuned(new Set())
+    resetChecks()
   }
 
   const playString = (index: number, midi: number) => {
@@ -70,6 +76,15 @@ export function App() {
   }
 
   const listening = mic.status === 'listening'
+  const firstString = instrument.strings[0]
+  const firstNote = firstString === undefined ? null : noteFromMidi(firstString, a4)
+  const lockedMidi = lockedString === null ? undefined : instrument.strings[lockedString]
+  const lockedNote = lockedMidi === undefined ? null : noteFromMidi(lockedMidi, a4)
+  let nextString = -1
+  if (lockedString !== null) {
+    nextString = instrument.strings.findIndex((_, index) => index > lockedString && !tuned.has(index))
+    if (nextString === -1) nextString = instrument.strings.findIndex((_, index) => index < lockedString && !tuned.has(index))
+  }
 
   // Exact digital silence for a while means the mic isn't delivering audio
   // at all (muted input, wrong device, or an iOS audio-session hiccup).
@@ -143,24 +158,22 @@ export function App() {
           </section>
 
           <MicControl status={mic.status} onStart={() => void mic.start()} onStop={mic.stop} />
+          <p className="tuning-guide">
+            {!listening && 'Allow microphone access when prompted. '}
+            {lockedNote ? `Play the open ${lockedNote.label} string and let it ring.` : firstNote
+              ? tuned.size ? tuned.size === instrument.strings.length ? 'All strings in tune.' : 'Play another open string and let it ring.'
+                : `Start with the ${firstNote.label} string and let it ring.`
+              : 'Play one steady note to see the closest pitch.'}
+          </p>
         </div>
 
         <div className="layout__secondary">
           {instrument.strings.length > 0 ? (
             <section className="strings" aria-label={`${instrument.name} strings`}>
               <div className="strings__head">
-                <h2>
-                  Strings{' '}
-                  {tuned.size === instrument.strings.length ? (
-                    <span className="strings__done" role="status">
-                      🎉 All in tune!
-                    </span>
-                  ) : (
-                    <span className="strings__count">{tuned.size ? `${tuned.size}/${instrument.strings.length} tuned` : ''}</span>
-                  )}
-                </h2>
-                <button type="button" className={`chip ${lockedString === null ? 'chip--on' : ''}`} onClick={() => setLockedString(null)}>
-                  Auto detect
+                <h2>Strings</h2>
+                <button type="button" className={`chip ${lockedString === null ? 'chip--on' : ''}`} aria-pressed={lockedString === null} onClick={() => setLockedString(null)}>
+                  {lockedString === null ? 'Auto detect' : 'Return to auto detect'}
                 </button>
               </div>
               <div className="strings__row" style={{ gridTemplateColumns: `repeat(${instrument.strings.length}, minmax(0, 1fr))` }}>
@@ -170,6 +183,7 @@ export function App() {
                   return (
                     <button
                       key={`${instrument.id}-${index}`}
+                      ref={(button) => { stringButtons.current[index] = button }}
                       type="button"
                       className={[
                         'string',
@@ -179,6 +193,7 @@ export function App() {
                         tuned.has(index) ? 'string--tuned' : '',
                       ].join(' ')}
                       onClick={() => playString(index, midi)}
+                      aria-pressed={lockedString === index}
                       aria-label={`Play ${note.label}, ${note.frequency.toFixed(2)} hertz, and tune to it${tuned.has(index) ? '. Tuned' : ''}`}
                     >
                       <span className="string__check" aria-hidden="true">✓</span>
@@ -191,33 +206,62 @@ export function App() {
                   )
                 })}
               </div>
-              <p className="footnote">Tap a string to hear it and tune to it. Auto detect follows whichever string you play; a string gets a check once it holds in tune.</p>
+              <p className="footnote">
+                {lockedNote
+                  ? `Locked to ${lockedNote.label}. The tuner keeps this target. Play the matching open string.`
+                  : 'Auto detect follows the string you play. Select a string to hear its note and lock the tuner to that pitch.'}
+              </p>
+              <div className="string-progress">
+                <span className={tuned.size === instrument.strings.length ? 'strings__done' : 'strings__count'} role="status">
+                  {`${tuned.size} of ${instrument.strings.length} strings tuned`}
+                </span>
+                <button type="button" className="chip" onClick={resetChecks} disabled={tuned.size === 0}>Reset checks</button>
+                {nextString !== -1 && (
+                  <button type="button" className="chip" onClick={() => {
+                    setLockedString(nextString)
+                    stringButtons.current[nextString]?.focus()
+                  }}>
+                    Next untuned string · {noteFromMidi(instrument.strings[nextString]!, a4).label}
+                  </button>
+                )}
+              </div>
             </section>
           ) : null}
 
-          <ReferencePanel voice={voice} a4={a4} />
+          <details className="tools-drawer">
+            <summary onClick={(event) => {
+              if (event.currentTarget.parentElement?.hasAttribute('open') && voice.playing) {
+                event.preventDefault()
+                setShowStopPrompt(true)
+              } else {
+                setShowStopPrompt(false)
+              }
+            }}>Reference tone and calibration</summary>
+            {showStopPrompt && <p className="footnote" role="status">Stop the tone or let it finish before closing these tools.</p>}
+            <ReferencePanel voice={voice} a4={a4} />
 
-          <section className="calibrate" aria-label="Calibration">
-            <h2>Reference pitch</h2>
-            <div className="calibrate__row">
-              <div className="stepper">
-                <button type="button" onClick={() => setA4((v) => clampA4(v - 1))} aria-label="Lower A4 by 1 hertz">
-                  −
-                </button>
-                <output>A4 = {a4} Hz</output>
-                <button type="button" onClick={() => setA4((v) => clampA4(v + 1))} aria-label="Raise A4 by 1 hertz">
-                  +
-                </button>
-              </div>
-              <div className="presets">
-                {[432, 440, 442, 444].map((v) => (
-                  <button key={v} type="button" className={`chip ${a4 === v ? 'chip--on' : ''}`} onClick={() => setA4(v)}>
-                    {v}
+            <section className="calibrate" aria-label="Calibration">
+              <h2>Reference pitch</h2>
+              <div className="calibrate__row">
+                <div className="stepper">
+                  <button type="button" onClick={() => setA4((v) => clampA4(v - 1))} aria-label="Lower A4 by 1 hertz">
+                    −
                   </button>
-                ))}
+                  <output>A4 = {a4} Hz</output>
+                  <button type="button" onClick={() => setA4((v) => clampA4(v + 1))} aria-label="Raise A4 by 1 hertz">
+                    +
+                  </button>
+                </div>
+                <div className="presets">
+                  {[432, 440, 442, 444].map((v) => (
+                    <button key={v} type="button" className={`chip ${a4 === v ? 'chip--on' : ''}`} onClick={() => setA4(v)}>
+                      {v}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          </details>
         </div>
       </main>
 
@@ -232,10 +276,10 @@ export function App() {
 }
 
 function hint(state: string, cents: number | null, listening: boolean): string {
-  if (!listening) return 'Tap Start to listen'
+  if (!listening) return 'Start tuning to listen'
   if (cents === null || state === 'idle') return 'Play a note'
   if (state === 'in-tune') return 'In tune'
-  return cents < 0 ? 'Tune up ↑' : 'Tune down ↓'
+  return cents < 0 ? 'Flat · Tune up ↑' : 'Sharp · Tune down ↓'
 }
 
 function MicControl({ status, onStart, onStop }: { status: string; onStart: () => void; onStop: () => void }) {

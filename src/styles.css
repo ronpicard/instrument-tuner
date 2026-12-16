@@ -1123,3 +1123,217 @@ h2 {
 .gauge__hub {
   transition: color 0.05s, stroke 0.05s, fill 0.05s;
 }
+
+/* Keep the core tuning controls compact and give secondary tools their own panel. */
+:root {
+  --bg: #0b1017;
+  --panel: #121c27;
+  --panel-2: #1b2938;
+  --line: #33475a;
+  --text: #f0f6fa;
+  --muted: #b4c3cf;
+  --accent: #5ce8cd;
+  --accent-2: #68bdf3;
+  --bad: #ff8094;
+}
+
+body {
+  background: radial-gradient(ellipse at 50% 0%, #182d3a, transparent 65vh), var(--bg);
+}
+
+.display,
+.strings,
+.tools-drawer {
+  background: linear-gradient(155deg, #172533, var(--panel) 65%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.display--in-tune {
+  border-color: var(--good);
+}
+
+.brand {
+  background: none;
+  color: var(--text);
+}
+
+.brand__mark {
+  color: var(--accent);
+}
+
+.layout__primary,
+.layout__secondary {
+  gap: 12px;
+}
+
+.tuning-guide,
+.footnote {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.tuning-guide {
+  margin: 0;
+}
+
+.readout__hint {
+  line-height: 1.35;
+}
+
+.string-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.strings__count,
+.strings__done {
+  flex: 1 1 9rem;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.strings__count {
+  color: var(--muted);
+}
+
+.chip:disabled {
+  color: var(--muted);
+  opacity: 0.65;
+  cursor: default;
+}
+
+.tools-drawer {
+  overflow-wrap: anywhere;
+  padding: 0 14px;
+}
+
+.tools-drawer summary {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  color: var(--text);
+  font-weight: 650;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.tools-drawer summary::-webkit-details-marker {
+  display: none;
+}
+
+.tools-drawer summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.tools-drawer[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.tools-drawer > :is(.reference, .calibrate) {
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tools-drawer summary:focus-visible,
+.hz-input:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.select select,
+.chip,
+.key {
+  min-height: 44px;
+}
+
+.stepper button {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.suite__item {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+}
+
+@media (max-width: 639px) {
+  .topbar {
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+
+  .readout__note {
+    font-size: clamp(3.5rem, 18vw, 5.5rem);
+  }
+
+  .gauge {
+    max-width: min(100%, 36dvh);
+  }
+
+  .strings__row {
+    gap: 4px;
+  }
+
+  .string__check {
+    top: 2px;
+    right: 2px;
+    width: 13px;
+    height: 13px;
+  }
+
+  .keys {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .key {
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-height: 560px) and (min-width: 640px) and (orientation: landscape) {
+  .layout__primary {
+    gap: 8px;
+  }
+
+  .readout__note {
+    font-size: 3rem;
+  }
+
+  .gauge {
+    max-width: clamp(146px, calc((100dvh - 235px) * 1.68), 360px);
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strings__done {
+    animation: none;
+  }
+}
+.suite__item {display:inline-flex;align-items:center;justify-content:center;gap:5px}
+@media(min-width:960px){.layout__primary .gauge{max-width:min(100%,55vh)}}

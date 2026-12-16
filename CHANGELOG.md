@@ -2,6 +2,12 @@
 
 All notable changes to Instrument Tuner are documented in this file, following the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [Unreleased]
+
+### Added
+
+- See how many strings are in tune, lock onto the next unchecked string or return to automatic detection. Reference tones and calibration now share a collapsible panel.
+
 ## [1.2.0] - 2026-11-07
 
 ### Changed
